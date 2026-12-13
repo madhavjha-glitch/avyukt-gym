@@ -9,6 +9,8 @@ import com.example.data.model.GymConstants
 import com.example.data.model.GymMember
 import java.io.File
 import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 object CsvExportHelper {
 
@@ -32,14 +34,51 @@ object CsvExportHelper {
     fun buildMonthlyFeesCsv(
         month: String,
         members: List<GymMember>,
-        feesMap: Map<String, FeeStatus>
+        feesMap: Map<String, FeeStatus>,
+        allFeeMonths: Map<String, Map<String, FeeStatus>> = emptyMap()
     ): String {
         val sb = StringBuilder()
-        sb.appendLine("Name,Phone,Batch,JoinDate,Month,Status,PaidDate")
+        sb.appendLine("Name,Phone,Batch,JoinDate,Month,Status,Plan,PaidTill,PaidDate")
+        val baseYm = runCatching { YearMonth.parse(month) }.getOrNull()
+        val displayFormatter = DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH)
+
         members.forEach { member ->
             val fee = feesMap[member.id]
             val isPaid = fee?.paid == true
             val batchLabel = GymBatch.fromId(member.batch).label
+
+            var planText = ""
+            var paidTillText = ""
+            var statusText = "Fees Pending"
+
+            if (isPaid) {
+                val storedPlan = (fee?.planMonths ?: 1).coerceAtLeast(1)
+                var consecutiveCount = 1
+                var lastPaidYm = baseYm
+
+                if (baseYm != null && allFeeMonths.isNotEmpty()) {
+                    var offset = 1L
+                    while (offset <= 24L) {
+                        val nextYm = baseYm.plusMonths(offset)
+                        if (allFeeMonths[nextYm.toString()]?.get(member.id)?.paid == true) {
+                            lastPaidYm = nextYm
+                            consecutiveCount++
+                            offset++
+                        } else {
+                            break
+                        }
+                    }
+                } else if (baseYm != null && storedPlan > 1) {
+                    lastPaidYm = baseYm.plusMonths((storedPlan - 1).toLong())
+                    consecutiveCount = storedPlan
+                }
+
+                val displayPlanMonths = maxOf(storedPlan, consecutiveCount)
+                planText = if (displayPlanMonths == 1) "1 Month" else "$displayPlanMonths Months"
+                paidTillText = lastPaidYm?.format(displayFormatter) ?: month
+                statusText = if (displayPlanMonths > 1) "Fees Paid ($displayPlanMonths Months)" else "Fees Paid"
+            }
+
             sb.appendLine(
                 listOf(
                     csvEscape(member.name),
@@ -47,7 +86,9 @@ object CsvExportHelper {
                     csvEscape(batchLabel),
                     csvEscape(member.joinDate),
                     csvEscape(month),
-                    if (isPaid) "Fees Paid" else "Fees Pending",
+                    csvEscape(statusText),
+                    csvEscape(planText),
+                    csvEscape(paidTillText),
                     csvEscape(fee?.paidDate.orEmpty())
                 ).joinToString(",")
             )

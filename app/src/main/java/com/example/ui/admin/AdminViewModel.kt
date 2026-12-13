@@ -451,8 +451,16 @@ class AdminViewModel(
 
     fun buildSelectedMonthFeesCsv(): String {
         val members = (membersState.value as? UiState.Success)?.data ?: emptyList()
-        val feesMap = (feesStateForSelectedMonth.value as? UiState.Success)?.data ?: currentMonthFees.value
-        return CsvExportHelper.buildMonthlyFeesCsv(_selectedFeesMonth.value, members, feesMap)
+        val allFees = allFeeMonths.value
+        val feesMap = (feesStateForSelectedMonth.value as? UiState.Success)?.data
+            ?: allFees[_selectedFeesMonth.value]
+            ?: currentMonthFees.value
+        return CsvExportHelper.buildMonthlyFeesCsv(
+            month = _selectedFeesMonth.value,
+            members = members,
+            feesMap = feesMap,
+            allFeeMonths = allFees
+        )
     }
 
     fun buildSelectedMonthAttendanceCsv(): String {

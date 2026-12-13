@@ -530,10 +530,45 @@ function exportMembersCsv() {
 function exportFeesCsv() {
   const feesMap = allFeeMonths[selectedFeesMonth] || {};
   downloadCsv(`avyukt_gym_fees_${selectedFeesMonth}.csv`, [
-    ['Name', 'Phone', 'Batch', 'Month', 'Status', 'PaidDate'],
+    ['Name', 'Phone', 'Batch', 'Month', 'Status', 'Plan', 'PaidTill', 'PaidDate'],
     ...members.map((m) => {
       const f = feesMap[m.id];
-      return [m.name, m.phone, batchLabel(m.batch), selectedFeesMonth, f?.paid ? 'Fees Paid' : 'Fees Pending', f?.paidDate || ''];
+      const isPaid = f?.paid === true;
+      let statusText = 'Fees Pending';
+      let planText = '';
+      let paidTillText = '';
+
+      if (isPaid) {
+        const storedPlan = Math.max(1, Number(f?.planMonths) || 1);
+        let consecutiveCount = 1;
+        let lastPaidYm = selectedFeesMonth;
+
+        for (let offset = 1; offset <= 24; offset += 1) {
+          const nextYm = addMonthsToYm(selectedFeesMonth, offset);
+          if (allFeeMonths[nextYm]?.[m.id]?.paid === true) {
+            lastPaidYm = nextYm;
+            consecutiveCount += 1;
+          } else {
+            break;
+          }
+        }
+
+        const displayPlanMonths = Math.max(storedPlan, consecutiveCount);
+        planText = displayPlanMonths === 1 ? '1 Month' : `${displayPlanMonths} Months`;
+        paidTillText = formatMonthLabel(lastPaidYm);
+        statusText = displayPlanMonths > 1 ? `Fees Paid (${displayPlanMonths} Months)` : 'Fees Paid';
+      }
+
+      return [
+        m.name,
+        m.phone,
+        batchLabel(m.batch),
+        selectedFeesMonth,
+        statusText,
+        planText,
+        paidTillText,
+        f?.paidDate || ''
+      ];
     })
   ]);
 }
