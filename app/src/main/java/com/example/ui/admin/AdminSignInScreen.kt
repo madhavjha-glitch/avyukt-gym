@@ -20,17 +20,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -69,7 +66,7 @@ import com.example.ui.theme.GymSurface
 @Composable
 fun AdminSignInScreen(
     onAuthSuccess: () -> Unit,
-    onBackToHome: () -> Unit
+    onBackToHome: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -94,21 +91,6 @@ fun AdminSignInScreen(
             .background(GymPaper)
             .safeDrawingPadding()
     ) {
-        IconButton(
-            onClick = onBackToHome,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(12.dp)
-                .minimumInteractiveComponentSize()
-                .testTag("auth_back_button")
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = stringResource(R.string.back_to_gym_home),
-                tint = GymInk
-            )
-        }
-
         Surface(
             modifier = Modifier
                 .widthIn(max = 420.dp)
@@ -231,18 +213,6 @@ fun AdminSignInScreen(
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
                         )
                     }
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                TextButton(
-                    onClick = onBackToHome,
-                    modifier = Modifier.minimumInteractiveComponentSize()
-                ) {
-                    Text(
-                        text = stringResource(R.string.back_to_gym_home),
-                        style = MaterialTheme.typography.labelMedium.copy(color = GymInkMuted)
-                    )
                 }
             }
         }

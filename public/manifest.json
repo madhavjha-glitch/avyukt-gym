@@ -2,7 +2,7 @@
   "name": "Avyukt Gym",
   "short_name": "Avyukt Gym",
   "description": "Avyukt Gym – Morning 5-10 AM & Evening 5-10 PM. Monday to Saturday.",
-  "start_url": "/",
+  "start_url": "/admin.html",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",

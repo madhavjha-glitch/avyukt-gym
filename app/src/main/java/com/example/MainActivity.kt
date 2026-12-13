@@ -62,12 +62,17 @@ fun AmitGymNavGraph() {
 
     NavHost(
         navController = navController,
-        startDestination = GymHomeRoute
+        startDestination = AdminGateRoute
     ) {
         composable<GymHomeRoute> {
             GymHomeScreen(
                 onOpenAdminPanel = {
-                    navController.navigate(AdminGateRoute)
+                    val popped = navController.popBackStack(AdminGateRoute, inclusive = false)
+                    if (!popped) {
+                        navController.navigate(AdminGateRoute) {
+                            launchSingleTop = true
+                        }
+                    }
                 }
             )
         }
@@ -75,7 +80,12 @@ fun AmitGymNavGraph() {
         composable<AdminGateRoute> {
             AdminAuthGate(
                 onBackToPublicHome = {
-                    navController.popBackStack()
+                    val popped = navController.popBackStack(GymHomeRoute, inclusive = false)
+                    if (!popped) {
+                        navController.navigate(GymHomeRoute) {
+                            launchSingleTop = true
+                        }
+                    }
                 }
             )
         }

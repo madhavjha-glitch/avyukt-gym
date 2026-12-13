@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.outlined.CurrencyRupee
 import androidx.compose.material.icons.outlined.EventAvailable
@@ -105,7 +104,7 @@ enum class AdminTab(
 fun AdminShellScreen(
     viewModel: AdminViewModel,
     onSignOut: () -> Unit,
-    onBackToPublicHome: () -> Unit
+    onBackToPublicHome: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var activeTab by rememberSaveable { mutableStateOf(AdminTab.HOME) }
@@ -239,20 +238,6 @@ fun AdminShellScreen(
                             containerColor = GymPaper,
                             titleContentColor = GymInk
                         ),
-                        navigationIcon = {
-                            IconButton(
-                                onClick = onBackToPublicHome,
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("admin_back_home_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                    contentDescription = stringResource(R.string.back_to_gym_home),
-                                    tint = GymInk
-                                )
-                            }
-                        },
                         title = {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
