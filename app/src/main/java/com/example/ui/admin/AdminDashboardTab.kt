@@ -22,7 +22,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudOff
-import androidx.compose.material.icons.rounded.CurrencyRupee
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.HourglassEmpty
@@ -72,10 +71,8 @@ import com.example.ui.theme.GymInkSecondary
 import com.example.ui.theme.GymLine
 import com.example.ui.theme.GymRed
 import com.example.ui.theme.GymSurface
-import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 @Composable
 fun AdminDashboardTab(
@@ -99,16 +96,11 @@ fun AdminDashboardTab(
     val todayShort = remember {
         LocalDate.now().format(DateTimeFormatter.ofPattern("d MMM yyyy"))
     }
-    val currencyFormatter = remember {
-        NumberFormat.getNumberInstance(Locale.Builder().setLanguage("en").setRegion("IN").build())
-    }
-
     val members = (membersState as? UiState.Success)?.data ?: emptyList()
     val totalMembers = members.size
     val todayPresent = members.count { todayAttendance[it.id] == true }
     val feesPaidCount = members.count { currentMonthFees[it.id]?.paid == true }
     val feesPendingCount = (totalMembers - feesPaidCount).coerceAtLeast(0)
-    val collectedInr = feesPaidCount * GymConstants.FEES_AMOUNT
 
     val dueAlertMembers = remember(members, currentMonthFees) {
         members.map { member ->
@@ -225,8 +217,8 @@ fun AdminDashboardTab(
                         modifier = Modifier
                             .weight(1f)
                             .testTag("dash_card_fees_paid"),
-                        icon = Icons.Rounded.CurrencyRupee,
-                        value = "₹${currencyFormatter.format(collectedInr)}",
+                        icon = Icons.Rounded.CheckCircle,
+                        value = feesPaidCount.toString(),
                         label = stringResource(R.string.fees_collected_label),
                         accent = GymGreen,
                         onClick = { onOpenFees(FeeFilter.PAID) }
@@ -325,7 +317,7 @@ fun AdminDashboardTab(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            text = "Due: ${due.dueDate.format(DateTimeFormatter.ofPattern("dd MMM"))} • ₹${GymConstants.FEES_AMOUNT}",
+                                            text = "Due: ${due.dueDate.format(DateTimeFormatter.ofPattern("dd MMM"))} • Fees Pending",
                                             style = MaterialTheme.typography.bodySmall.copy(color = GymInkMuted)
                                         )
                                     }

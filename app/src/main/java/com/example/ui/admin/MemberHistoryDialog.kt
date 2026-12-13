@@ -379,11 +379,14 @@ fun MemberHistoryBottomSheet(
                                         text = AdminViewModel.formatMonthLabel(month),
                                         style = MaterialTheme.typography.titleSmall.copy(color = GymInk)
                                     )
+                                    val planTag = if (isPaid && (fee?.planMonths ?: 1) > 1) " • ${fee?.planMonths}M Plan" else ""
                                     Text(
                                         text = if (isPaid && !fee?.paidDate.isNullOrBlank()) {
-                                            "Paid on ${AdminViewModel.formatDisplayDate(fee!!.paidDate!!)}"
+                                            "Paid on ${AdminViewModel.formatDisplayDate(fee!!.paidDate!!)}$planTag"
+                                        } else if (isPaid) {
+                                            "Fees Paid$planTag"
                                         } else {
-                                            "₹${GymConstants.FEES_AMOUNT} • ${if (isPaid) "Paid" else "Pending"}"
+                                            "Fees Pending"
                                         },
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             color = accent,

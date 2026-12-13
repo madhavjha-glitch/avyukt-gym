@@ -176,12 +176,14 @@ fun AdminShellScreen(
 
     val receiptChooserTitle = stringResource(R.string.receipt_share_chooser)
     val shareFeeReceipt: (GymMember, String, String?) -> Unit = { member, month, paidDate ->
+        val planMonths = allFeeMonths[month]?.get(member.id)?.planMonths ?: 1
         val result = FeeReceiptHelper.generateAndShareReceiptPdf(
             context = context,
             member = member,
             month = month,
             paidDate = paidDate,
-            chooserTitle = receiptChooserTitle
+            chooserTitle = receiptChooserTitle,
+            planMonths = planMonths
         )
         if (result.isFailure) {
             viewModel.notifyMessage("Receipt PDF share nahi ho saka", AdminToastType.ERROR)
@@ -480,6 +482,9 @@ fun AdminShellScreen(
                                 onSelectFilter = viewModel::setFeeFilter,
                                 onToggleFee = viewModel::toggleFeeStatus,
                                 onSetFeePaid = viewModel::setMemberFeePaid,
+                                onSetFeePlan = { memberId, months ->
+                                    viewModel.setMemberFeePlanForMonth(memberId = memberId, months = months)
+                                },
                                 onRetryFees = viewModel::retryFees,
                                 onBuildReport = viewModel::buildWhatsAppFeesReport,
                                 onBuildMemberReminder = viewModel::buildMemberFeeReminder,

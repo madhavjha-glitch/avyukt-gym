@@ -31,8 +31,7 @@ const firebaseConfig = {
   appId: '1:531967221920:web:3c9606cee69d3a9dc9a9c5'
 };
 
-const FEES_AMOUNT = 500;
-const OWNER_PHONE_RAW = '919990715771';
+const OWNER_PHONE_RAW = '918384000723';
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -56,10 +55,12 @@ let allAttendanceDays = {};
 let allFeeMonths = {};
 let selectedAttDate = todayIso();
 let selectedFeesMonth = currentMonthIso();
+let selectedFeePlanMonths = 1;
 let memberBatchFilter = 'ALL';
 let attBatchFilter = 'ALL';
 let feeFilter = 'ALL';
 let editingMemberId = null;
+let feePlanModalMember = null;
 
 function todayIso() {
   return new Date().toISOString().slice(0, 10);
@@ -340,6 +341,15 @@ document.getElementById('mark-all-absent-btn').addEventListener('click', () => m
 
 document.getElementById('fees-prev-month').addEventListener('click', () => shiftFeesMonth(-1));
 document.getElementById('fees-next-month').addEventListener('click', () => shiftFeesMonth(1));
+document.getElementById('fees-plan-chips').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-plan-months]');
+  if (!btn) return;
+  const parsed = Number(btn.dataset.planMonths);
+  if (parsed === 1 || parsed === 3 || parsed === 6) {
+    selectedFeePlanMonths = parsed;
+    renderFees();
+  }
+});
 document.getElementById('fees-filter-chips').addEventListener('click', (e) => {
   const btn = e.target.closest('[data-fee-filter]');
   if (!btn) return;
@@ -356,18 +366,23 @@ document.getElementById('fees-whatsapp-report-btn').addEventListener('click', ()
     `📅 ${formatMonthLabel(selectedFeesMonth)}`,
     ``,
     `👥 Total: ${members.length}`,
-    `✅ Paid: ${paid.length} (₹${paid.length * FEES_AMOUNT})`,
-    `❌ Pending: ${pending.length} (₹${pending.length * FEES_AMOUNT})`,
-    paid.length ? `\n*Paid:*\n${paid.map((m) => `✅ ${m.name}`).join('\n')}` : '',
-    pending.length ? `\n*Baaki:*\n${pending.map((m) => `❌ ${m.name}`).join('\n')}` : ''
+    `✅ Fees Paid: ${paid.length}`,
+    `❌ Fees Pending: ${pending.length}`,
+    paid.length ? `\n*Fees Paid:*\n${paid.map((m) => `✅ ${m.name}`).join('\n')}` : '',
+    pending.length ? `\n*Fees Pending:*\n${pending.map((m) => `❌ ${m.name}`).join('\n')}` : ''
   ].filter(Boolean).join('\n');
   window.open(`https://wa.me/${OWNER_PHONE_RAW}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
 });
 
+function addMonthsToYm(ym, offset) {
+  const [y, m] = ym.split('-').map(Number);
+  if (!y || !m) return ym;
+  const d = new Date(y, m - 1 + offset, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
 function shiftFeesMonth(delta) {
-  const [y, m] = selectedFeesMonth.split('-').map(Number);
-  const d = new Date(y, m - 1 + delta, 1);
-  selectedFeesMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  selectedFeesMonth = addMonthsToYm(selectedFeesMonth, delta);
   renderFees();
 }
 
@@ -431,7 +446,7 @@ async function markAllAttendance(present) {
 async function setFeeStatus(month, memberId, paid) {
   if (!currentUid) return;
   const docRef = doc(db, 'users', currentUid, 'fees', month);
-  const statusObj = paid ? { paid: true, paidDate: todayIso() } : { paid: false };
+  const statusObj = paid ? { paid: true, paidDate: todayIso(), planMonths: 1 } : { paid: false };
   try {
     await runTransaction(db, async (tx) => {
       const snap = await tx.get(docRef);
@@ -452,6 +467,42 @@ async function setFeeStatus(month, memberId, paid) {
     showToast(paid ? 'Fees Paid mark ho gayi!' : 'Fees Pending mark ho gayi');
   } catch (err) {
     showToast(err.message || 'Fees save error');
+  }
+}
+
+async function setFeePlanStatus(startMonth, memberId, months) {
+  if (!currentUid) return;
+  const safeMonths = Math.max(1, Math.min(12, Number(months) || 1));
+  if (safeMonths === 1) {
+    return setFeeStatus(startMonth, memberId, true);
+  }
+  const targetMonths = Array.from({ length: safeMonths }, (_, i) => addMonthsToYm(startMonth, i));
+  const statusObj = { paid: true, paidDate: todayIso(), planMonths: safeMonths };
+  try {
+    await runTransaction(db, async (tx) => {
+      const docRefs = targetMonths.map((ym) => doc(db, 'users', currentUid, 'fees', ym));
+      const snaps = await Promise.all(docRefs.map((ref) => tx.get(ref)));
+      targetMonths.forEach((ym, idx) => {
+        const ref = docRefs[idx];
+        const snap = snaps[idx];
+        if (!snap.exists()) {
+          tx.set(ref, {
+            userId: currentUid,
+            month: ym,
+            records: { [memberId]: statusObj },
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp()
+          });
+        } else {
+          const records = { ...(snap.data()?.records || {}) };
+          records[memberId] = statusObj;
+          tx.update(ref, { records, updatedAt: serverTimestamp() });
+        }
+      });
+    });
+    showToast(`${safeMonths} Months Fees Paid mark ho gayi!`);
+  } catch (err) {
+    showToast(err.message || 'Fees plan save error');
   }
 }
 
@@ -479,10 +530,10 @@ function exportMembersCsv() {
 function exportFeesCsv() {
   const feesMap = allFeeMonths[selectedFeesMonth] || {};
   downloadCsv(`avyukt_gym_fees_${selectedFeesMonth}.csv`, [
-    ['Name', 'Phone', 'Batch', 'Month', 'AmountINR', 'Status', 'PaidDate'],
+    ['Name', 'Phone', 'Batch', 'Month', 'Status', 'PaidDate'],
     ...members.map((m) => {
       const f = feesMap[m.id];
-      return [m.name, m.phone, batchLabel(m.batch), selectedFeesMonth, FEES_AMOUNT, f?.paid ? 'Fees Paid' : 'Fees Pending', f?.paidDate || ''];
+      return [m.name, m.phone, batchLabel(m.batch), selectedFeesMonth, f?.paid ? 'Fees Paid' : 'Fees Pending', f?.paidDate || ''];
     })
   ]);
 }
@@ -513,6 +564,51 @@ document.getElementById('fees-export-btn').addEventListener('click', exportFeesC
 const historyModal = document.getElementById('history-modal');
 document.getElementById('history-close-btn').addEventListener('click', () => historyModal.classList.add('hidden'));
 
+const feePlanModal = document.getElementById('fee-plan-modal');
+document.getElementById('fee-plan-close-btn').addEventListener('click', () => feePlanModal.classList.add('hidden'));
+feePlanModal.querySelectorAll('[data-modal-plan]').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    if (!feePlanModalMember) return;
+    const months = Number(btn.dataset.modalPlan) || 1;
+    const targetMember = feePlanModalMember;
+    feePlanModal.classList.add('hidden');
+    await setFeePlanStatus(selectedFeesMonth, targetMember.id, months);
+  });
+});
+document.getElementById('fee-plan-pending-btn').addEventListener('click', async () => {
+  if (!feePlanModalMember) return;
+  const targetMember = feePlanModalMember;
+  feePlanModal.classList.add('hidden');
+  await setFeeStatus(selectedFeesMonth, targetMember.id, false);
+});
+document.getElementById('fee-plan-history-btn').addEventListener('click', () => {
+  if (!feePlanModalMember) return;
+  const targetMember = feePlanModalMember;
+  feePlanModal.classList.add('hidden');
+  openMemberHistory(targetMember);
+});
+
+function openFeePlanModal(member) {
+  feePlanModalMember = member;
+  const fee = (allFeeMonths[selectedFeesMonth] || {})[member.id];
+  const isPaid = fee?.paid === true;
+  const planMonths = Number(fee?.planMonths) || 1;
+
+  document.getElementById('fee-plan-member-name').textContent = member.name;
+  document.getElementById('fee-plan-member-meta').textContent = `${formatMonthLabel(selectedFeesMonth)} • ${batchLabel(member.batch)}`;
+
+  const pill = document.getElementById('fee-plan-status-pill');
+  pill.className = `pill ${isPaid ? 'green' : 'red'}`;
+  pill.textContent = isPaid ? (planMonths > 1 ? `Fees Paid (${planMonths}M Plan)` : 'Fees Paid') : 'Fees Pending';
+
+  document.getElementById('fee-plan-paid-info').textContent = isPaid && fee?.paidDate
+    ? `Paid ${formatDisplayDate(fee.paidDate)}`
+    : 'Select plan below';
+
+  document.getElementById('fee-plan-pending-btn').classList.toggle('hidden', !isPaid);
+  feePlanModal.classList.remove('hidden');
+}
+
 function openMemberHistory(member) {
   document.getElementById('history-member-name').textContent = member.name;
   document.getElementById('history-member-meta').textContent = `${member.phone} • ${batchLabel(member.batch)} • Joined ${formatDisplayDate(member.joinDate)}`;
@@ -528,12 +624,14 @@ function openMemberHistory(member) {
   months.forEach((ym) => {
     const fee = allFeeMonths[ym]?.[member.id];
     const isPaid = fee?.paid === true;
+    const planMonths = Number(fee?.planMonths) || 1;
+    const planSuffix = isPaid && planMonths > 1 ? ` • ${planMonths}M Plan` : '';
     const row = document.createElement('div');
     row.className = 'item-card';
     row.innerHTML = `
       <div class="item-main">
         <div class="item-title">${formatMonthLabel(ym)}</div>
-        <div class="item-sub">${isPaid && fee?.paidDate ? `Paid on ${formatDisplayDate(fee.paidDate)}` : `₹${FEES_AMOUNT}`}</div>
+        <div class="item-sub">${isPaid && fee?.paidDate ? `Paid on ${formatDisplayDate(fee.paidDate)}${planSuffix}` : (isPaid ? `Fees Paid${planSuffix}` : 'Fees Pending')}</div>
       </div>
     `;
     const btn = document.createElement('button');
@@ -565,7 +663,7 @@ function renderDashboard() {
 
   document.getElementById('kpi-total-members').textContent = members.length;
   document.getElementById('kpi-today-present').textContent = presentToday;
-  document.getElementById('kpi-fees-paid').textContent = `₹${(paidCount * FEES_AMOUNT).toLocaleString('en-IN')}`;
+  document.getElementById('kpi-fees-paid').textContent = paidCount;
   document.getElementById('kpi-fees-pending').textContent = pendingCount;
 
   const dueAlerts = members
@@ -585,7 +683,7 @@ function renderDashboard() {
     el.innerHTML = `
       <div class="item-main">
         <div class="item-title"></div>
-        <div class="item-sub">₹${FEES_AMOUNT}</div>
+        <div class="item-sub">Fees Pending</div>
       </div>
       <span class="pill ${due.urgency === 'OVERDUE' ? 'red' : 'orange'}">${label}</span>
     `;
@@ -885,6 +983,13 @@ function renderAttendanceChart(filteredMembers) {
 
 function renderFees() {
   document.getElementById('fees-month-label').textContent = formatMonthLabel(selectedFeesMonth);
+  document.querySelectorAll('#fees-plan-chips .chip').forEach((c) => {
+    const pm = Number(c.dataset.planMonths) || 1;
+    c.classList.toggle('active', selectedFeePlanMonths === pm);
+  });
+  document.getElementById('fees-plan-hint').textContent =
+    selectedFeePlanMonths === 1 ? '1-tap = 1 Month' : `1-tap = ${selectedFeePlanMonths} Months Paid`;
+
   const feesMap = allFeeMonths[selectedFeesMonth] || {};
   const paidCount = members.filter((m) => feesMap[m.id]?.paid === true).length;
   const pendingCount = Math.max(0, members.length - paidCount);
@@ -912,6 +1017,8 @@ function renderFees() {
     displayed.forEach((m) => {
       const fee = feesMap[m.id];
       const isPaid = fee?.paid === true;
+      const planMonths = Number(fee?.planMonths) || 1;
+      const planBadge = isPaid && planMonths > 1 ? ` • ${planMonths}M Plan` : '';
       const card = document.createElement('div');
       card.className = 'item-card';
       card.innerHTML = `
@@ -922,15 +1029,16 @@ function renderFees() {
         <div class="item-actions"></div>
       `;
       card.querySelector('.item-title').textContent = m.name;
-      card.querySelector('.item-sub').textContent = isPaid && fee?.paidDate
-        ? `${batchLabel(m.batch)} • Paid ${formatDisplayDate(fee.paidDate)}`
-        : `${batchLabel(m.batch)} • ₹${FEES_AMOUNT} baaki`;
+      card.querySelector('.item-sub').textContent = isPaid
+        ? `${batchLabel(m.batch)} • ${fee?.paidDate ? `Paid ${formatDisplayDate(fee.paidDate)}` : 'Fees Paid'}${planBadge}`
+        : `${batchLabel(m.batch)} • ${selectedFeePlanMonths > 1 ? `Tap = ${selectedFeePlanMonths}M Paid` : 'Fees Pending'}`;
+      card.querySelector('.item-main').addEventListener('click', () => openFeePlanModal(m));
 
       const actions = card.querySelector('.item-actions');
       if (!isPaid) {
         const digits = (m.phone || '').replace(/\D/g, '');
         const wa = digits.length === 10 ? `91${digits}` : digits;
-        const msg = `Namaste ${m.name} ji, Avyukt Gym ki ${formatMonthLabel(selectedFeesMonth)} mahine ki fees (₹${FEES_AMOUNT}) pending hai. Kripya jaldi jama kar dein. Dhanyavaad!`;
+        const msg = `Namaste ${m.name} ji, Avyukt Gym ki ${formatMonthLabel(selectedFeesMonth)} mahine ki fees pending hai. Kripya jaldi jama kar dein. Dhanyavaad!`;
         const remindLink = document.createElement('a');
         remindLink.className = 'btn-whatsapp-sm small';
         remindLink.href = `https://wa.me/${wa}?text=${encodeURIComponent(msg)}`;
@@ -943,8 +1051,14 @@ function renderFees() {
       const toggleBtn = document.createElement('button');
       toggleBtn.type = 'button';
       toggleBtn.className = `toggle-pill ${isPaid ? 'paid' : 'pending'}`;
-      toggleBtn.textContent = isPaid ? 'Fees Paid' : 'Fees Pending';
-      toggleBtn.addEventListener('click', () => setFeeStatus(selectedFeesMonth, m.id, !isPaid));
+      toggleBtn.textContent = isPaid ? (planMonths > 1 ? `Paid (${planMonths}M)` : 'Fees Paid') : 'Fees Pending';
+      toggleBtn.addEventListener('click', () => {
+        if (isPaid) {
+          setFeeStatus(selectedFeesMonth, m.id, false);
+        } else {
+          setFeePlanStatus(selectedFeesMonth, m.id, selectedFeePlanMonths);
+        }
+      });
       actions.appendChild(toggleBtn);
       list.appendChild(card);
     });
@@ -956,7 +1070,6 @@ function renderFees() {
 function renderFeesChart(paidCount, pendingCount) {
   const totalMembers = members.length;
   const pct = totalMembers ? Math.round((paidCount / totalMembers) * 100) : 0;
-  const collectedMonth = paidCount * FEES_AMOUNT;
 
   const [ay, am] = (selectedFeesMonth || currentMonthIso()).split('-').map(Number);
   const anchorDate = (ay && am) ? new Date(ay, am - 1, 1) : new Date();
@@ -966,25 +1079,25 @@ function renderFeesChart(paidCount, pendingCount) {
     const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
     const map = allFeeMonths[ym] || {};
     const paid = members.filter((m) => map[m.id]?.paid === true).length;
-    const revenue = paid * FEES_AMOUNT;
+    const pending = Math.max(0, totalMembers - paid);
     const shortLabel = d.toLocaleDateString('en-US', { month: 'short' });
     const fullLabel = d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
     points.push({
       ym,
       shortLabel,
-      detailLabel: `${fullLabel} (${paid} Paid)`,
-      value: revenue,
-      valueText: `₹${revenue.toLocaleString('en-IN')}`
+      detailLabel: `${fullLabel} • ${pending} Pending`,
+      value: paid,
+      valueText: `${paid} Paid`
     });
   }
 
-  const sixMonthTotal = points.reduce((acc, p) => acc + p.value, 0);
+  const sixMonthPaidTotal = points.reduce((acc, p) => acc + p.value, 0);
 
   document.getElementById('fees-chart-subtitle').textContent = `${formatMonthLabel(selectedFeesMonth)} & 6-Month Line Trend`;
   document.getElementById('fees-chart-pct').textContent = `${pct}% Paid`;
-  document.getElementById('fees-chart-collected').textContent = `₹${collectedMonth.toLocaleString('en-IN')}`;
+  document.getElementById('fees-chart-collected').textContent = `${paidCount} Paid`;
   document.getElementById('fees-chart-counts').textContent = `${paidCount} Paid • ${pendingCount} Pending`;
-  document.getElementById('fees-chart-6m-total').textContent = `₹${sixMonthTotal.toLocaleString('en-IN')}`;
+  document.getElementById('fees-chart-6m-total').textContent = `${sixMonthPaidTotal} Paid`;
   document.getElementById('fees-progress-fill').style.width = `${pct}%`;
 
   renderTradingLineSvg({
@@ -996,15 +1109,9 @@ function renderFeesChart(paidCount, pendingCount) {
     points,
     color: '#15803d',
     gradId: 'feesTradingGrad',
-    maxHint: Math.max(FEES_AMOUNT, totalMembers * FEES_AMOUNT),
-    formatAxisVal: (v) => {
-      const iv = Math.round(v);
-      return iv >= 1000 ? `₹${(iv / 1000).toFixed(iv % 1000 === 0 ? 0 : 1)}k` : `₹${iv}`;
-    },
-    formatDeltaVal: (d) => {
-      const abs = Math.abs(Math.round(d)).toLocaleString('en-IN');
-      return `${d > 0 ? '+' : d < 0 ? '-' : ''}₹${abs}`;
-    },
+    maxHint: Math.max(1, totalMembers),
+    formatAxisVal: (v) => String(Math.round(v)),
+    formatDeltaVal: (d) => (d > 0 ? `+${Math.round(d)}` : `${Math.round(d)}`),
     getActiveIndex: () => feesChartActiveIndex,
     setActiveIndex: (idx) => { feesChartActiveIndex = idx; }
   });

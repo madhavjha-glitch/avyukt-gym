@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
+import java.time.YearMonth
 
 class GymRepository(
     private val db: FirebaseFirestore,
@@ -341,6 +342,101 @@ class GymRepository(
         } else {
             mapOf("paid" to paid)
         }
+        return setFeeStatusInternal(month, memberId, paid, paidDate, planMonths = 1)
+    }
+
+    suspend fun setFeeStatusForPlan(
+        startMonth: String,
+        memberId: String,
+        months: Int,
+        paidDate: String
+    ): Result<Unit> {
+        val safeMonths = months.coerceIn(1, 12)
+        if (safeMonths == 1) {
+            return setFeeStatusInternal(startMonth, memberId, true, paidDate, planMonths = 1)
+        }
+        val uid = try {
+            requireUserId()
+        } catch (e: Exception) {
+            return Result.failure(e)
+        }
+        val startYm = runCatching { YearMonth.parse(startMonth) }.getOrNull()
+            ?: return Result.failure(IllegalArgumentException("Invalid month format: $startMonth"))
+        val targetMonths = (0L until safeMonths.toLong()).map { offset ->
+            startYm.plusMonths(offset).toString()
+        }
+        val feesCollection = db.collection("users").document(uid).collection("fees")
+        val statusMap: Map<String, Any> = mapOf(
+            "paid" to true,
+            "paidDate" to paidDate,
+            "planMonths" to safeMonths
+        )
+        return try {
+            db.runTransaction { tx ->
+                // Read all target month documents before performing any writes
+                val docsAndSnaps = targetMonths.map { month ->
+                    val ref = feesCollection.document(month)
+                    Triple(month, ref, tx.get(ref))
+                }
+                docsAndSnaps.forEach { (month, docRef, snap) ->
+                    if (!snap.exists()) {
+                        tx.set(
+                            docRef,
+                            mapOf(
+                                "userId" to uid,
+                                "month" to month,
+                                "records" to mapOf(memberId to statusMap),
+                                "createdAt" to FieldValue.serverTimestamp(),
+                                "updatedAt" to FieldValue.serverTimestamp()
+                            )
+                        )
+                    } else {
+                        val existingRecords = (snap.get("records") as? Map<*, *>)
+                            ?.entries
+                            ?.mapNotNull { (k, v) ->
+                                if (k is String && v != null) k to v else null
+                            }
+                            ?.toMap()
+                            ?.toMutableMap()
+                            ?: mutableMapOf()
+                        existingRecords[memberId] = statusMap
+                        tx.update(
+                            docRef,
+                            mapOf(
+                                "records" to existingRecords,
+                                "updatedAt" to FieldValue.serverTimestamp()
+                            )
+                        )
+                    }
+                }
+            }.await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, "users/$uid/fees/$startMonth")
+            Result.failure(e)
+        }
+    }
+
+    private suspend fun setFeeStatusInternal(
+        month: String,
+        memberId: String,
+        paid: Boolean,
+        paidDate: String?,
+        planMonths: Int
+    ): Result<Unit> {
+        val uid = try {
+            requireUserId()
+        } catch (e: Exception) {
+            return Result.failure(e)
+        }
+        val docRef = db.collection("users").document(uid).collection("fees").document(month)
+        val statusMap: Map<String, Any> = if (paid && !paidDate.isNullOrBlank()) {
+            mapOf("paid" to true, "paidDate" to paidDate, "planMonths" to planMonths)
+        } else {
+            mapOf("paid" to paid)
+        }
         return try {
             db.runTransaction { tx ->
                 val snap = tx.get(docRef)
@@ -419,7 +515,8 @@ class GymRepository(
                 if (k is String && v is Map<*, *>) {
                     val paid = v["paid"] as? Boolean ?: false
                     val paidDate = v["paidDate"] as? String
-                    put(k, FeeStatus(paid = paid, paidDate = paidDate))
+                    val planMonths = (v["planMonths"] as? Number)?.toInt()?.coerceIn(1, 12) ?: 1
+                    put(k, FeeStatus(paid = paid, paidDate = paidDate, planMonths = planMonths))
                 }
             }
         }

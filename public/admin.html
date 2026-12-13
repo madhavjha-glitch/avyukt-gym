@@ -74,12 +74,12 @@
             <div class="kpi-label">AAJ AAYE</div>
           </button>
           <button type="button" class="kpi-card green" data-nav="fees" data-filter="PAID">
-            <div id="kpi-fees-paid" class="kpi-value">₹0</div>
-            <div class="kpi-label">FEES JAMA</div>
+            <div id="kpi-fees-paid" class="kpi-value">0</div>
+            <div class="kpi-label">FEES PAID</div>
           </button>
           <button type="button" class="kpi-card red" data-nav="fees" data-filter="PENDING">
             <div id="kpi-fees-pending" class="kpi-value">0</div>
-            <div class="kpi-label">FEES BAAKI</div>
+            <div class="kpi-label">FEES PENDING</div>
           </button>
         </div>
 
@@ -197,6 +197,18 @@
           <button id="fees-next-month" type="button" class="icon-btn" aria-label="Next Month">›</button>
         </div>
 
+        <div class="plan-bar">
+          <div class="plan-bar-head">
+            <span class="plan-bar-title">Quick Pay Plan</span>
+            <span id="fees-plan-hint" class="plan-bar-hint">1-tap = 1 Month</span>
+          </div>
+          <div class="chip-row plan-chips" id="fees-plan-chips">
+            <button type="button" class="chip active" data-plan-months="1">1 Month</button>
+            <button type="button" class="chip" data-plan-months="3">3 Months</button>
+            <button type="button" class="chip" data-plan-months="6">6 Months</button>
+          </div>
+        </div>
+
         <div class="chip-row" id="fees-filter-chips">
           <button type="button" class="chip active" data-fee-filter="ALL">All (0)</button>
           <button type="button" class="chip" data-fee-filter="PENDING">Fees Pending (0)</button>
@@ -208,19 +220,19 @@
         <div id="fees-chart-card" class="admin-card chart-card">
           <div class="card-head">
             <div>
-              <h3>Fees Collection Graph</h3>
-              <p id="fees-chart-subtitle" class="chart-sub">6-Month Revenue &amp; Status</p>
+              <h3>Fees Status Graph</h3>
+              <p id="fees-chart-subtitle" class="chart-sub">6-Month Paid &amp; Pending Trend</p>
             </div>
             <span id="fees-chart-pct" class="chart-pill green">0% Paid</span>
           </div>
           <div class="chart-summary-row">
             <div>
-              <div id="fees-chart-collected" class="chart-big green">₹0</div>
+              <div id="fees-chart-collected" class="chart-big green">0 Paid</div>
               <div id="fees-chart-counts" class="chart-meta">0 Paid • 0 Pending</div>
             </div>
             <div class="chart-meta-right">
-              <div id="fees-chart-6m-total" class="chart-rate">₹0</div>
-              <div class="chart-meta">6-Month Total</div>
+              <div id="fees-chart-6m-total" class="chart-rate">0 Paid</div>
+              <div class="chart-meta">6-Month Paid Entries</div>
             </div>
           </div>
           <div class="progress-track" aria-label="Paid vs Pending Ratio">
@@ -229,9 +241,9 @@
           <div class="chart-ticker-row">
             <div>
               <div id="fees-chart-selected-label" class="chart-ticker-sub">Selected Month</div>
-              <div id="fees-chart-selected-val" class="chart-ticker-val">₹0</div>
+              <div id="fees-chart-selected-val" class="chart-ticker-val">0 Paid</div>
             </div>
-            <span id="fees-chart-delta" class="chart-delta flat">• ₹0</span>
+            <span id="fees-chart-delta" class="chart-delta flat">• 0</span>
           </div>
           <div id="fees-chart-svg" class="chart-svg-wrap" aria-label="6-Month Fees Trading Line Graph"></div>
           <div id="fees-chart-labels" class="chart-labels"></div>
@@ -287,6 +299,35 @@
         <button id="history-close-btn" type="button" class="icon-btn" aria-label="Close">✕</button>
       </div>
       <div id="history-content" class="stack-list history-scroll"></div>
+    </div>
+  </div>
+
+  <!-- Member Fee Plan Modal -->
+  <div id="fee-plan-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="card-head">
+        <div>
+          <h3 id="fee-plan-member-name">Member</h3>
+          <p id="fee-plan-member-meta" class="muted"></p>
+        </div>
+        <button id="fee-plan-close-btn" type="button" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+      <div class="plan-modal-status">
+        <span id="fee-plan-status-pill" class="pill red">Fees Pending</span>
+        <span id="fee-plan-paid-info" class="muted"></span>
+      </div>
+      <div class="plan-modal-group">
+        <p class="plan-bar-title">Ek click me Fees Paid mark karein:</p>
+        <div class="fee-plan-actions">
+          <button type="button" class="btn-plan-pay" data-modal-plan="1">1 Month</button>
+          <button type="button" class="btn-plan-pay" data-modal-plan="3">3 Months</button>
+          <button type="button" class="btn-plan-pay" data-modal-plan="6">6 Months</button>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button id="fee-plan-pending-btn" type="button" class="btn-outline danger-outline">Mark Pending</button>
+        <button id="fee-plan-history-btn" type="button" class="btn-outline">Full History</button>
+      </div>
     </div>
   </div>
 

@@ -9,7 +9,7 @@
     <string name="status_opens_5am">Opens at 5:00 AM</string>
     <string name="status_reopens_5pm">Reopens at 5:00 PM</string>
     <string name="status_closed">Gym is Closed</string>
-    <string name="stat_per_month">Per Month</string>
+    <string name="stat_batches">Batches</string>
     <string name="stat_days_week">Days/Week</string>
     <string name="stat_daily_hrs">Daily Hrs</string>
     <string name="section_gym_timing">Gym Timing</string>
@@ -21,17 +21,17 @@
     <string name="evening_end">10:00 PM</string>
     <string name="to_label">to</string>
     <string name="sunday_off_tag">Off</string>
-    <string name="section_membership_fees">Membership Fees</string>
+    <string name="section_membership_fees">Membership</string>
     <string name="best_value_badge">Best Value</string>
     <string name="monthly_membership">Monthly Membership</string>
-    <string name="fees_period">per month • No hidden charges</string>
+    <string name="fees_period">Contact on WhatsApp for membership details</string>
     <string name="section_join_now">Join Now</string>
     <string name="whatsapp_join_title">Gym Join Karo Aaj Hi!</string>
     <string name="whatsapp_join_subtitle">WhatsApp pe message karo aur apni fitness journey shuru karo</string>
     <string name="whatsapp_btn_small">Tap karke join karo</string>
     <string name="whatsapp_btn_strong">WhatsApp pe Baat Karo</string>
     <string name="call_whatsapp_label">Call/WhatsApp:</string>
-    <string name="owner_phone_display">+91 99907 15771</string>
+    <string name="owner_phone_display">+91 83840 00723</string>
     <string name="owner_admin_panel">Owner Admin Panel</string>
     <string name="footer_schedule">Mon–Sat · Morning 5–10 AM · Evening 5–10 PM</string>
 
@@ -49,8 +49,8 @@
     <string name="syncing_status">Syncing...</string>
     <string name="total_members">Total Members</string>
     <string name="today_present_label">Aaj Aaye</string>
-    <string name="fees_collected_label">Fees Jama</string>
-    <string name="fees_pending_label">Fees Baaki</string>
+    <string name="fees_collected_label">Fees Paid</string>
+    <string name="fees_pending_label">Fees Pending</string>
     <string name="today_attendance_title">Aaj ki Attendance</string>
     <string name="search_members_hint">Name ya phone se dhundho...</string>
     <string name="add_member_title">Naya Member</string>
@@ -66,7 +66,7 @@
     <string name="fees_report_btn">Report</string>
     <string name="fees_collected_sum">Fees Paid</string>
     <string name="fees_pending_sum">Fees Pending</string>
-    <string name="fees_rate_header">Members – ₹500/month</string>
+    <string name="fees_rate_header">Monthly Fees Status</string>
     <string name="fees_tap_hint">Tap karo status badalne ke liye</string>
     <string name="paid_badge">Fees Paid</string>
     <string name="pending_badge">Fees Pending</string>
@@ -75,6 +75,10 @@
     <string name="fees_filter_paid">Fees Paid</string>
     <string name="fees_mark_paid">Mark Fees Paid</string>
     <string name="fees_mark_pending">Mark Fees Pending</string>
+    <string name="fees_plan_label">Quick Pay Plan</string>
+    <string name="fees_plan_1m">1 Month</string>
+    <string name="fees_plan_3m">3 Months</string>
+    <string name="fees_plan_6m">6 Months</string>
     <string name="fees_whatsapp_reminder">WhatsApp Reminder</string>
     <string name="retry_label">Retry</string>
     <string name="edit_member_title">Member Edit Karo</string>
@@ -96,7 +100,7 @@
     <string name="receipt_share_btn">Share Receipt (PDF)</string>
     <string name="receipt_share_chooser">Fees Receipt Share Karo</string>
     <string name="analytics_title">Analytics &amp; Trends</string>
-    <string name="analytics_tab_revenue">Revenue</string>
+    <string name="analytics_tab_revenue">Fees</string>
     <string name="analytics_tab_attendance">Attendance</string>
     <string name="analytics_tab_batches">Batches</string>
     <string name="analytics_no_data">Data record hone par yahan graph dikhega</string>

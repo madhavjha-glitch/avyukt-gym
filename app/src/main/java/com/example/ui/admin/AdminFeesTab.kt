@@ -23,7 +23,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.CurrencyRupee
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.History
@@ -44,6 +43,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -73,8 +73,6 @@ import com.example.ui.theme.GymLine
 import com.example.ui.theme.GymPaper
 import com.example.ui.theme.GymRed
 import com.example.ui.theme.GymSurface
-import java.text.NumberFormat
-import java.util.Locale
 
 @Composable
 fun AdminFeesTab(
@@ -86,8 +84,9 @@ fun AdminFeesTab(
     togglingMemberIds: Set<String>,
     onShiftMonth: (Long) -> Unit,
     onSelectFilter: (FeeFilter) -> Unit,
-    onToggleFee: (String) -> Unit,
+    onToggleFee: (String, Int) -> Unit,
     onSetFeePaid: (String, Boolean) -> Unit,
+    onSetFeePlan: (String, Int) -> Unit,
     onRetryFees: () -> Unit,
     onBuildReport: (List<GymMember>, Map<String, FeeStatus>) -> String,
     onBuildMemberReminder: (GymMember) -> String,
@@ -96,10 +95,8 @@ fun AdminFeesTab(
     onExportFeesCsv: () -> Unit
 ) {
     val context = LocalContext.current
-    val currencyFormatter = remember {
-        NumberFormat.getNumberInstance(Locale.Builder().setLanguage("en").setRegion("IN").build())
-    }
     var selectedMemberForDialog by remember { mutableStateOf<GymMember?>(null) }
+    var selectedPayPlanMonths by remember { mutableIntStateOf(1) }
 
     val members = (membersState as? UiState.Success)?.data ?: emptyList()
     val feesMap = (feesState as? UiState.Success)?.data ?: emptyMap()
@@ -234,6 +231,86 @@ fun AdminFeesTab(
         }
 
         item {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = GymSurface,
+                border = BorderStroke(1.dp, GymLine)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.fees_plan_label),
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                color = GymInk,
+                                fontWeight = FontWeight.Bold
+                            )
+                        )
+                        Text(
+                            text = if (selectedPayPlanMonths == 1) {
+                                "1-tap = 1 Month"
+                            } else {
+                                "1-tap = $selectedPayPlanMonths Months Paid"
+                            },
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = if (selectedPayPlanMonths > 1) GymGreen else GymInkMuted,
+                                fontWeight = if (selectedPayPlanMonths > 1) FontWeight.Bold else FontWeight.Normal,
+                                letterSpacing = 0.sp
+                            )
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(
+                            1 to R.string.fees_plan_1m,
+                            3 to R.string.fees_plan_3m,
+                            6 to R.string.fees_plan_6m
+                        ).forEach { (months, labelRes) ->
+                            val isSelected = selectedPayPlanMonths == months
+                            Surface(
+                                onClick = { selectedPayPlanMonths = months },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("fees_plan_${months}m"),
+                                shape = CircleShape,
+                                color = if (isSelected) GymGreen else GymPaper,
+                                border = BorderStroke(1.dp, if (isSelected) GymGreen else GymLine)
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 9.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = stringResource(labelRes),
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            color = if (isSelected) Color.White else GymInkSecondary,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            letterSpacing = 0.sp
+                                        ),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -242,8 +319,8 @@ fun AdminFeesTab(
                     modifier = Modifier
                         .weight(1f)
                         .testTag("fees_summary_paid_card"),
-                    amountText = "₹${currencyFormatter.format(paidCount * GymConstants.FEES_AMOUNT)}",
-                    subtitle = "$paidCount ${stringResource(R.string.fees_collected_sum)}",
+                    amountText = paidCount.toString(),
+                    subtitle = stringResource(R.string.fees_collected_sum),
                     accent = GymGreen,
                     selected = selectedFilter == FeeFilter.PAID,
                     onClick = {
@@ -254,8 +331,8 @@ fun AdminFeesTab(
                     modifier = Modifier
                         .weight(1f)
                         .testTag("fees_summary_pending_card"),
-                    amountText = "₹${currencyFormatter.format(pendingCount * GymConstants.FEES_AMOUNT)}",
-                    subtitle = "$pendingCount ${stringResource(R.string.fees_pending_sum)}",
+                    amountText = pendingCount.toString(),
+                    subtitle = stringResource(R.string.fees_pending_sum),
                     accent = GymRed,
                     selected = selectedFilter == FeeFilter.PENDING,
                     onClick = {
@@ -437,16 +514,30 @@ fun AdminFeesTab(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     if (isPaid && !feeStatus?.paidDate.isNullOrBlank()) {
+                                        val planSuffix = if (feeStatus!!.planMonths > 1) " • ${feeStatus.planMonths}M Plan" else ""
                                         Text(
-                                            text = "Paid on: ${AdminViewModel.formatDisplayDate(feeStatus!!.paidDate!!)}",
+                                            text = "Paid on: ${AdminViewModel.formatDisplayDate(feeStatus.paidDate!!)}$planSuffix",
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 color = GymGreen,
                                                 letterSpacing = 0.sp
                                             )
                                         )
-                                    } else if (!isPaid) {
+                                    } else if (isPaid) {
+                                        val planLabel = if ((feeStatus?.planMonths ?: 1) > 1) "${feeStatus?.planMonths}M Plan • Paid" else stringResource(R.string.paid_badge)
                                         Text(
-                                            text = "₹${GymConstants.FEES_AMOUNT} baaki hai",
+                                            text = planLabel,
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                color = GymGreen,
+                                                letterSpacing = 0.sp
+                                            )
+                                        )
+                                    } else {
+                                        Text(
+                                            text = if (selectedPayPlanMonths > 1) {
+                                                "${stringResource(R.string.pending_badge)} • Tap = ${selectedPayPlanMonths}M Paid"
+                                            } else {
+                                                stringResource(R.string.pending_badge)
+                                            },
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 color = GymRed,
                                                 letterSpacing = 0.sp
@@ -473,7 +564,7 @@ fun AdminFeesTab(
                                 }
 
                                 OutlinedButton(
-                                    onClick = { onToggleFee(member.id) },
+                                    onClick = { onToggleFee(member.id, selectedPayPlanMonths) },
                                     enabled = !isSaving,
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
@@ -540,7 +631,7 @@ fun AdminFeesTab(
                         style = MaterialTheme.typography.titleLarge
                     )
                     Text(
-                        text = "${AdminViewModel.formatMonthLabel(selectedMonth)} • ₹${GymConstants.FEES_AMOUNT}",
+                        text = "${AdminViewModel.formatMonthLabel(selectedMonth)} • ${stringResource(if (isPaid) R.string.paid_badge else R.string.pending_badge)}",
                         color = GymInkSecondary,
                         style = MaterialTheme.typography.bodyMedium
                     )
@@ -581,23 +672,51 @@ fun AdminFeesTab(
                         }
                     }
 
-                    Button(
-                        onClick = {
-                            onSetFeePaid(dialogMember.id, true)
-                            selectedMemberForDialog = null
-                        },
-                        enabled = !isSaving && !isPaid,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .minimumInteractiveComponentSize()
-                            .testTag("dialog_mark_paid_${dialogMember.id}"),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = GymGreen,
-                            contentColor = Color.White
-                        ),
-                        shape = CircleShape
+                    Text(
+                        text = stringResource(R.string.fees_mark_paid),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            color = GymInkSecondary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(stringResource(R.string.fees_mark_paid))
+                        listOf(
+                            1 to R.string.fees_plan_1m,
+                            3 to R.string.fees_plan_3m,
+                            6 to R.string.fees_plan_6m
+                        ).forEach { (months, labelRes) ->
+                            Button(
+                                onClick = {
+                                    onSetFeePlan(dialogMember.id, months)
+                                    selectedMemberForDialog = null
+                                },
+                                enabled = !isSaving,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("dialog_mark_paid_${months}m_${dialogMember.id}"),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = GymGreen,
+                                    contentColor = Color.White
+                                ),
+                                shape = CircleShape,
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(labelRes),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 0.sp
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                     }
 
                     OutlinedButton(
@@ -796,7 +915,7 @@ private fun FeesEmptyCard(message: String) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Icon(
-                imageVector = Icons.Rounded.CurrencyRupee,
+                imageVector = Icons.Rounded.ReceiptLong,
                 contentDescription = null,
                 tint = GymInkMuted.copy(alpha = 0.5f),
                 modifier = Modifier.size(40.dp)

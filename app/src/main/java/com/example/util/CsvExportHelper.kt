@@ -35,7 +35,7 @@ object CsvExportHelper {
         feesMap: Map<String, FeeStatus>
     ): String {
         val sb = StringBuilder()
-        sb.appendLine("Name,Phone,Batch,JoinDate,Month,AmountINR,Status,PaidDate")
+        sb.appendLine("Name,Phone,Batch,JoinDate,Month,Status,PaidDate")
         members.forEach { member ->
             val fee = feesMap[member.id]
             val isPaid = fee?.paid == true
@@ -47,7 +47,6 @@ object CsvExportHelper {
                     csvEscape(batchLabel),
                     csvEscape(member.joinDate),
                     csvEscape(month),
-                    GymConstants.FEES_AMOUNT.toString(),
                     if (isPaid) "Fees Paid" else "Fees Pending",
                     csvEscape(fee?.paidDate.orEmpty())
                 ).joinToString(",")

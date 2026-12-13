@@ -332,14 +332,48 @@ class AdminViewModel(
         }
     }
 
-    fun toggleFeeStatus(memberId: String) {
+    fun toggleFeeStatus(memberId: String, selectedPlanMonths: Int = 1) {
         val currentMap = (feesStateForSelectedMonth.value as? UiState.Success)?.data ?: emptyMap()
         val wasPaid = currentMap[memberId]?.paid == true
-        setMemberFeePaidForMonth(month = _selectedFeesMonth.value, memberId = memberId, paid = !wasPaid)
+        if (wasPaid) {
+            setMemberFeePaidForMonth(month = _selectedFeesMonth.value, memberId = memberId, paid = false)
+        } else {
+            setMemberFeePlanForMonth(startMonth = _selectedFeesMonth.value, memberId = memberId, months = selectedPlanMonths)
+        }
     }
 
     fun setMemberFeePaid(memberId: String, paid: Boolean) {
         setMemberFeePaidForMonth(month = _selectedFeesMonth.value, memberId = memberId, paid = paid)
+    }
+
+    fun setMemberFeePlanForMonth(
+        startMonth: String = _selectedFeesMonth.value,
+        memberId: String,
+        months: Int
+    ) {
+        if (memberId in _togglingFeeMemberIds.value) return
+        val safeMonths = months.coerceIn(1, 12)
+        val paidDate = todayIso()
+        viewModelScope.launch {
+            _togglingFeeMemberIds.update { it + memberId }
+            try {
+                val result = repository.setFeeStatusForPlan(startMonth, memberId, safeMonths, paidDate)
+                if (result.isSuccess) {
+                    val msg = if (safeMonths > 1) {
+                        "$safeMonths Months Fees Paid mark ho gayi!"
+                    } else {
+                        "Fees Paid mark ho gayi!"
+                    }
+                    _toastEvents.tryEmit(AdminToast(msg, AdminToastType.SUCCESS))
+                } else {
+                    _toastEvents.tryEmit(
+                        AdminToast("Fees save nahi ho saki. Internet check karo.", AdminToastType.ERROR)
+                    )
+                }
+            } finally {
+                _togglingFeeMemberIds.update { it - memberId }
+            }
+        }
     }
 
     fun setMemberFeePaidForMonth(month: String, memberId: String, paid: Boolean) {
@@ -367,7 +401,7 @@ class AdminViewModel(
 
     fun buildMemberFeeReminder(member: GymMember, month: String = _selectedFeesMonth.value): String {
         val monthLabel = formatMonthLabel(month)
-        return "Namaste ${member.name} ji, Avyukt Gym ki $monthLabel mahine ki fees (₹${GymConstants.FEES_AMOUNT}) pending hai. Kripya jaldi jama kar dein. Dhanyavaad!"
+        return "Namaste ${member.name} ji, Avyukt Gym ki $monthLabel mahine ki fees pending hai. Kripya jaldi jama kar dein. Dhanyavaad!"
     }
 
     fun buildWhatsAppFeesReport(
@@ -384,13 +418,13 @@ class AdminViewModel(
             append("🏋️ *Avyukt Gym – Fees Report*\n")
             append("📅 $monthLabel\n\n")
             append("👥 Total: ${members.size} members\n")
-            append("✅ Paid: ${paidMembers.size} (₹${paidMembers.size * GymConstants.FEES_AMOUNT})\n")
-            append("❌ Pending: ${pendingMembers.size} (₹${pendingMembers.size * GymConstants.FEES_AMOUNT})\n\n")
+            append("✅ Fees Paid: ${paidMembers.size}\n")
+            append("❌ Fees Pending: ${pendingMembers.size}\n\n")
             if (paidNames.isNotEmpty()) {
                 append("*Fees Paid:*\n$paidNames\n\n")
             }
             if (pendingNames.isNotEmpty()) {
-                append("*Fees Baaki:*\n$pendingNames")
+                append("*Fees Pending:*\n$pendingNames")
             }
         }.trim()
     }

@@ -69,11 +69,9 @@ import com.example.ui.theme.GymLine
 import com.example.ui.theme.GymPaper
 import com.example.ui.theme.GymRed
 import com.example.ui.theme.GymSurface
-import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlin.math.roundToInt
 
 private enum class AnalyticsTab(val labelRes: Int) {
@@ -96,9 +94,6 @@ fun AdminAnalyticsCard(
     allAttendanceDays: Map<String, Map<String, Boolean>>
 ) {
     var selectedTab by remember { mutableStateOf(AnalyticsTab.REVENUE) }
-    val currencyFormatter = remember {
-        NumberFormat.getNumberInstance(Locale.Builder().setLanguage("en").setRegion("IN").build())
-    }
 
     Surface(
         modifier = Modifier
@@ -171,8 +166,7 @@ fun AdminAnalyticsCard(
             when (selectedTab) {
                 AnalyticsTab.REVENUE -> RevenueSixMonthChart(
                     members = members,
-                    allFeeMonths = allFeeMonths,
-                    currencyFormatter = currencyFormatter
+                    allFeeMonths = allFeeMonths
                 )
                 AnalyticsTab.ATTENDANCE -> AttendanceSevenDayChart(
                     members = members,
@@ -249,9 +243,6 @@ fun FeesRevenueChartCard(
     allFeeMonths: Map<String, Map<String, FeeStatus>>,
     selectedMonth: String
 ) {
-    val currencyFormatter = remember {
-        NumberFormat.getNumberInstance(Locale.Builder().setLanguage("en").setRegion("IN").build())
-    }
     val monthFees = allFeeMonths[selectedMonth].orEmpty()
     val paidCount = members.count { monthFees[it.id]?.paid == true }
     val pendingCount = (members.size - paidCount).coerceAtLeast(0)
@@ -352,7 +343,6 @@ fun FeesRevenueChartCard(
             RevenueSixMonthChart(
                 members = members,
                 allFeeMonths = allFeeMonths,
-                currencyFormatter = currencyFormatter,
                 anchorMonthIso = selectedMonth
             )
         }
@@ -363,11 +353,11 @@ fun FeesRevenueChartCard(
 internal fun RevenueSixMonthChart(
     members: List<GymMember>,
     allFeeMonths: Map<String, Map<String, FeeStatus>>,
-    currencyFormatter: NumberFormat,
     anchorMonthIso: String? = null
 ) {
     val activeMemberIds = remember(members) { members.map { it.id }.toSet() }
-    val monthSeries = remember(allFeeMonths, activeMemberIds, anchorMonthIso, currencyFormatter) {
+    val totalMembers = members.size
+    val monthSeries = remember(allFeeMonths, activeMemberIds, totalMembers, anchorMonthIso) {
         val anchorYm = anchorMonthIso?.let {
             runCatching { YearMonth.parse(it) }.getOrNull()
         } ?: YearMonth.now()
@@ -378,20 +368,20 @@ internal fun RevenueSixMonthChart(
                 ?.entries
                 ?.count { (id, status) -> status.paid && (activeMemberIds.isEmpty() || id in activeMemberIds) }
                 ?: 0
-            val amount = paidCount * GymConstants.FEES_AMOUNT
+            val pendingCount = (totalMembers - paidCount).coerceAtLeast(0)
             val short = ym.format(DateTimeFormatter.ofPattern("MMM"))
-            val detail = "${ym.format(DateTimeFormatter.ofPattern("MMM yyyy"))} ($paidCount Paid)"
+            val detail = "${ym.format(DateTimeFormatter.ofPattern("MMM yyyy"))} • $pendingCount Pending"
             TradingPoint(
                 shortLabel = short,
                 detailLabel = detail,
-                value = amount.toFloat(),
-                valueText = "₹${currencyFormatter.format(amount)}"
+                value = paidCount.toFloat(),
+                valueText = "$paidCount Paid"
             )
         }
     }
 
-    val total6Mo = monthSeries.sumOf { it.value.toInt() }
-    val currentPaidAmount = monthSeries.lastOrNull()?.value?.toInt() ?: 0
+    val total6MoPaid = monthSeries.sumOf { it.value.toInt() }
+    val currentPaidCount = monthSeries.lastOrNull()?.value?.toInt() ?: 0
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
@@ -401,14 +391,14 @@ internal fun RevenueSixMonthChart(
         ) {
             Column {
                 Text(
-                    text = "6 Months Collection",
+                    text = "6 Months Paid Entries",
                     style = MaterialTheme.typography.labelSmall.copy(
                         color = GymInkMuted,
                         letterSpacing = 0.sp
                     )
                 )
                 Text(
-                    text = "₹${currencyFormatter.format(total6Mo)}",
+                    text = "$total6MoPaid Paid",
                     style = MaterialTheme.typography.titleLarge.copy(
                         color = GymGreen,
                         fontWeight = FontWeight.ExtraBold
@@ -416,7 +406,7 @@ internal fun RevenueSixMonthChart(
                 )
             }
             Text(
-                text = "Latest: ₹${currencyFormatter.format(currentPaidAmount)}",
+                text = "Latest: $currentPaidCount/${totalMembers.coerceAtLeast(currentPaidCount)} Paid",
                 style = MaterialTheme.typography.labelSmall.copy(
                     color = GymInkMuted,
                     letterSpacing = 0.sp
@@ -427,16 +417,11 @@ internal fun RevenueSixMonthChart(
         TradingLineChart(
             points = monthSeries,
             lineColor = GymGreen,
-            axisScaleMaxHint = (members.size * GymConstants.FEES_AMOUNT).coerceAtLeast(GymConstants.FEES_AMOUNT).toFloat(),
-            formatAxisValue = { v ->
-                val iv = v.roundToInt()
-                if (iv >= 1000) "₹${String.format(Locale.US, "%.1fk", iv / 1000f).replace(".0k", "k")}" else "₹$iv"
-            },
+            axisScaleMaxHint = totalMembers.coerceAtLeast(1).toFloat(),
+            formatAxisValue = { v -> v.roundToInt().toString() },
             formatDelta = { diff ->
                 val iv = diff.roundToInt()
-                val sign = if (iv > 0) "+" else if (iv < 0) "-" else ""
-                val absVal = kotlin.math.abs(iv)
-                "${sign}₹${currencyFormatter.format(absVal)}"
+                if (iv > 0) "+$iv" else "$iv"
             }
         )
     }

@@ -1,7 +1,7 @@
 {
   "name": "Avyukt Gym",
   "short_name": "Avyukt Gym",
-  "description": "Avyukt Gym – Morning 5-10 AM & Evening 5-10 PM. ₹500/month. Monday to Saturday.",
+  "description": "Avyukt Gym – Morning 5-10 AM & Evening 5-10 PM. Monday to Saturday.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

@@ -26,7 +26,8 @@ object FeeReceiptHelper {
         member: GymMember,
         month: String,
         paidDate: String?,
-        chooserTitle: String
+        chooserTitle: String,
+        planMonths: Int = 1
     ): Result<Unit> {
         return runCatching {
             val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
@@ -46,6 +47,7 @@ object FeeReceiptHelper {
                 member = member,
                 month = month,
                 paidDate = paidDate,
+                planMonths = planMonths,
                 width = pageWidth.toFloat(),
                 height = pageHeight.toFloat()
             )
@@ -70,7 +72,7 @@ object FeeReceiptHelper {
                 )
                 putExtra(
                     Intent.EXTRA_TEXT,
-                    "Namaste ${member.name} ji, Avyukt Gym ki ${AdminViewModel.formatMonthLabel(month)} mahine ki ₹${GymConstants.FEES_AMOUNT} fees receipt attach hai. Dhanyavaad!"
+                    "Namaste ${member.name} ji, Avyukt Gym ki ${AdminViewModel.formatMonthLabel(month)} mahine ki fees receipt attach hai. Dhanyavaad!"
                 )
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
@@ -84,6 +86,7 @@ object FeeReceiptHelper {
         member: GymMember,
         month: String,
         paidDate: String?,
+        planMonths: Int,
         width: Float,
         height: Float
     ) {
@@ -187,14 +190,14 @@ object FeeReceiptHelper {
             textSize = 11f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        canvas.drawText("AMOUNT RECEIVED", 40f, 212f, amountTitlePaint)
+        canvas.drawText("MEMBERSHIP STATUS", 40f, 212f, amountTitlePaint)
 
         val amountBigPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#EA580C")
-            textSize = 30f
+            color = Color.parseColor("#15803D")
+            textSize = 26f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        canvas.drawText("₹${GymConstants.FEES_AMOUNT}", 40f, 245f, amountBigPaint)
+        canvas.drawText("FEES PAID", 40f, 245f, amountBigPaint)
 
         val monthPillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#111827")
@@ -213,7 +216,7 @@ object FeeReceiptHelper {
             "Joining Date" to AdminViewModel.formatDisplayDate(member.joinDate),
             "Fee Month" to AdminViewModel.formatMonthLabel(month),
             "Payment Date" to if (!paidDate.isNullOrBlank()) AdminViewModel.formatDisplayDate(paidDate) else AdminViewModel.formatDisplayDate(AdminViewModel.todayIso()),
-            "Plan" to "Monthly Membership (₹${GymConstants.FEES_AMOUNT}/mo)"
+            "Plan" to if (planMonths > 1) "$planMonths Months Membership" else "Monthly Membership"
         )
 
         val linePaint = Paint().apply {

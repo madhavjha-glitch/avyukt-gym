@@ -10,9 +10,9 @@ import java.time.temporal.ChronoUnit
 
 object GymConstants {
     const val FEES_AMOUNT = 500
-    const val OWNER_PHONE_RAW = "919990715771"
-    const val OWNER_PHONE_DIAL = "+919990715771"
-    const val OWNER_PHONE_DISPLAY = "+91 99907 15771"
+    const val OWNER_PHONE_RAW = "918384000723"
+    const val OWNER_PHONE_DIAL = "+918384000723"
+    const val OWNER_PHONE_DISPLAY = "+91 83840 00723"
 }
 
 enum class FeeFilter {
@@ -121,7 +121,8 @@ data class MembersSnapshot(
 
 data class FeeStatus(
     val paid: Boolean = false,
-    val paidDate: String? = null
+    val paidDate: String? = null,
+    val planMonths: Int = 1
 )
 
 sealed interface UiState<out T> {

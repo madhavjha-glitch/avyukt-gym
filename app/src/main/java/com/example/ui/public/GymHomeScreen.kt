@@ -478,8 +478,8 @@ private fun EditorialStatsCard() {
         ) {
             EditorialStatCell(
                 modifier = Modifier.weight(1f),
-                value = "₹${GymConstants.FEES_AMOUNT}",
-                label = stringResource(R.string.stat_per_month)
+                value = "2",
+                label = stringResource(R.string.stat_batches)
             )
             VerticalDivider(
                 modifier = Modifier.height(74.dp),
@@ -660,27 +660,27 @@ private fun EditorialMembershipCard() {
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "₹${GymConstants.FEES_AMOUNT}",
+                    text = "Monthly",
                     style = MaterialTheme.typography.displayLarge.copy(
-                        fontSize = 58.sp,
-                        lineHeight = 54.sp,
-                        letterSpacing = (-2.2).sp,
+                        fontSize = 46.sp,
+                        lineHeight = 46.sp,
+                        letterSpacing = (-1.6).sp,
                         color = GymPaper
                     )
                 )
                 Text(
-                    text = "per month",
+                    text = "Plan",
                     style = MaterialTheme.typography.bodyLarge.copy(
                         color = Color(0xFFB5B3AB)
                     ),
-                    modifier = Modifier.padding(bottom = 8.dp)
+                    modifier = Modifier.padding(bottom = 6.dp)
                 )
             }
 
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = "No hidden charges",
+                text = stringResource(R.string.fees_period),
                 style = MaterialTheme.typography.bodyMedium.copy(
                     color = Color(0xFFB5B3AB)
                 )

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'avyukt-gym-v8';
+const CACHE_NAME = 'avyukt-gym-v12';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
